@@ -166,6 +166,31 @@ function bgFloor(){ctx.fillStyle='#232842';ctx.fillRect(0,0,MAP,MAP);ctx.fillSty
 const SPK=[mkS(14,14,q=>{q.rect(2,5,3,4,'#fff7e6');for(let i=0;i<4;i++)q.rect(5+i,5-i,1,4+2*i,'#fff7e6');q.rect(10,5,1,4,'#fff7e6');q.rect(11,3,1,8,'#fff7e6');q.out()}),
 mkS(14,14,q=>{q.rect(2,5,3,4,'#fff7e6');for(let i=0;i<4;i++)q.rect(5+i,5-i,1,4+2*i,'#fff7e6');for(let i=0;i<5;i++){q.px(9+i,4+i,'#ff6b6b');q.px(13-i,4+i,'#ff6b6b')}q.out()})];
 function drawMute(){const x=10,y=10,s=36;ctx.fillStyle=D_;ctx.fillRect(x-3,y-3,s+6,s+9);ctx.fillStyle=Music.muted?'#3a3560':'#7b3fe0';ctx.fillRect(x,y,s,s);ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(x,y,s,4);drawSpr(SPK[Music.muted?1:0],x+s/2,y+s/2,24)}
+// ---------- Quit mid-match (vs-AI matches: classic / chaos / 3v3 casual / duel) ----------
+let quitAsk = false, quitCool = 0; const QR = { btn: { x: 54, y: 10, w: 80, h: 36 }, cont: null, out: null };
+const inMatch = () => (screen === 'play' && !over) || (screen === 'duel' && Duel.active());
+function quitMatch() { quitAsk = false; quitCool = performance.now() + 400; input.down = false; Ctl.jdrag = false; if (screen === 'duel') Duel.quit(); else screen = 'menu'; }
+function drawQuit() {
+  if (!inMatch()) { quitAsk = false; return; }
+  const b = QR.btn; pxr(b.x - 3, b.y - 3, b.w + 6, b.h + 9, D_, 5); pxr(b.x, b.y, b.w, b.h, PINK, 4); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(b.x + 4, b.y, b.w - 8, 4);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 16px Jua, system-ui'; ctx.fillStyle = '#fff'; ctx.fillText('나가기', b.x + b.w / 2, b.y + b.h / 2 + 1);
+  if (!quitAsk) return;
+  ctx.fillStyle = 'rgba(10,8,20,.72)'; ctx.fillRect(0, 0, W, H);
+  const pw = Math.min(380, W - 24), ph = 190, px = (W - pw) / 2, py = (H - ph) / 2, bw = (pw - 48) / 2;
+  pxr(px - 5, py - 5, pw + 10, ph + 14, D_, 9); pxr(px, py, pw, ph, '#fff7e6', 7);
+  ctx.fillStyle = D_; ctx.font = 'bold 26px Jua, system-ui'; ctx.fillText('게임을 나갈까요?', W / 2, py + 40);
+  ctx.fillStyle = '#6b5a70'; ctx.font = '15px Jua, system-ui'; ctx.fillText('지금 나가면 이번 판은 기록되지 않아요', W / 2, py + 78, pw - 24);
+  QR.cont = { x: px + 16, y: py + ph - 70, w: bw, h: 46 }; QR.out = { x: px + 32 + bw, y: py + ph - 70, w: bw, h: 46 };
+  cbtn(QR.cont.x, QR.cont.y, bw, 46, MINT); cbtn(QR.out.x, QR.out.y, bw, 46, PINK);
+  ctx.font = 'bold 20px Jua, system-ui'; ctx.fillStyle = D_; ctx.fillText('계속하기', QR.cont.x + bw / 2, QR.cont.y + 24); ctx.fillStyle = '#fff'; ctx.fillText('나가기', QR.out.x + bw / 2, QR.out.y + 24);
+}
+['pointerdown', 'mousedown'].forEach(ev => addEventListener(ev, e => {
+  if (e.button > 0) return;
+  if (performance.now() < quitCool) { e.stopPropagation(); return; }
+  if (quitAsk) { if (ev === 'pointerdown') { if (hit(QR.cont, e.clientX, e.clientY)) quitAsk = false; else if (hit(QR.out, e.clientX, e.clientY)) quitMatch(); } e.stopPropagation(); return; }
+  if (inMatch() && hit(QR.btn, e.clientX, e.clientY)) { if (ev === 'pointerdown') quitAsk = true; e.stopPropagation(); }
+}, true));
+addEventListener('keydown', e => { if (e.key === 'Escape' && inMatch()) quitAsk = !quitAsk; });
 function wantTrack(){if(screen==='play')return gameMode==='chaos'?'chaos':'classic';if(screen==='duel')return'duel';return'loading'}
 function pxr(x,y,w,h,c,n){ctx.fillStyle=c;ctx.fillRect(x+n,y,w-2*n,h);ctx.fillRect(x,y+n,w,h-2*n)}
 function cbtn(x,y,w,h,c){pxr(x-4,y-4,w+8,h+14,D_,5);pxr(x,y,w,h,c,3);ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(x+3,y+h-6,w-6,6);ctx.fillStyle='rgba(255,255,255,.4)';ctx.fillRect(x+3,y,w-6,4)}
@@ -179,12 +204,14 @@ function headS(t,sn){const{c,sh,hl}=TC[t],f=sn?'#f4f9ff':c,s2=sn?'#c9d9ea':sh,h2
 function ballS(t,sn){const{c,sh,hl}=TC[t],f=sn?'#f4f9ff':c,s2=sn?'#c9d9ea':sh,h2=sn?'#fff':hl;
  return mkS(16,16,q=>{q.ell(8,8,7,7,f);for(let y=0;y<16;y++)for(let x=0;x<16;x++){const dx=x+.5-8,dy=y+.5-8;if(dx*dx+dy*dy<=36){const d=dx+dy;if(d>4||(d>2.5&&(x+y)%2==0))q.px(x,y,s2)}}
   q.rect(4,4,3,2,h2);q.px(4,6,h2);if(sn)q.rect(7,7,2,2,D_)})}
+const GLOW=[null,1,2].map(t=>{if(!t)return null;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),h=TC[t].c,R=parseInt(h.slice(1,3),16),G=parseInt(h.slice(3,5),16),B=parseInt(h.slice(5,7),16),gr=g.createRadialGradient(32,32,6,32,32,32);gr.addColorStop(0,`rgba(${R},${G},${B},.75)`);gr.addColorStop(1,`rgba(${R},${G},${B},0)`);g.fillStyle=gr;g.fillRect(0,0,64,64);return c});
+function glowAt(t,x,y,z){ctx.imageSmoothingEnabled=true;ctx.drawImage(GLOW[t],x-z/2,y-z/2,z,z)} // replaces shadowBlur glows (shadowBlur is ~15x slower)
 const HS={},BS={};[1,2].forEach(t=>[0,1].forEach(sn=>{HS[t+''+sn]=headS(t,sn);BS[t+''+sn]=ballS(t,sn)}));
 let wormScale=1;
 function drawWorm(x,y,ang,segs,team,skin,boost,me,hr,flash){
   hr=hr||HEAD_R;const k=team+''+(skin==='snow'?1:0),n=segs.length;
   ctx.save();ctx.imageSmoothingEnabled=false;
-  if(boost){ctx.shadowColor=TCOL[team];ctx.shadowBlur=18}
+  if(boost){ctx.globalAlpha=.85;for(let i=n-1;i>=0;i-=3){const s=segs[i];glowAt(team,s.x,s.y,76*wormScale)}glowAt(team,x,y,hr*5.2*wormScale);ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false}
   for(let i=n-1;i>=0;i--){const s=segs[i],z=(12-4*(i/Math.max(1,n)))*2.3*wormScale;ctx.drawImage(BS[k],s.x-z/2,s.y-z/2,z,z)}
   const z=hr*2.2*wormScale;ctx.translate(x,y);ctx.rotate(ang);if(Math.cos(ang)<0)ctx.scale(1,-1);ctx.drawImage(HS[k],-z/2,-z/2,z,z);
   ctx.restore();
@@ -195,7 +222,7 @@ function drawWorm(x,y,ang,segs,team,skin,boost,me,hr,flash){
 
 // ---------- Grid + offscreen layers ----------
 const floor = document.createElement('canvas'); floor.width = floor.height = MAP;
-const fctx = floor.getContext('2d');
+const fctx = floor.getContext('2d'); let FPAT = null; // territory layer includes the tile pattern, so render() needs no per-frame pattern fill
 const mm = document.createElement('canvas'); mm.width = mm.height = N;
 const mctx = mm.getContext('2d');
 let grid, counts;
@@ -203,15 +230,15 @@ let grid, counts;
 function resetGrid() {
   grid = Array.from({ length: N }, () => new Uint8Array(N));
   counts = [N * N, 0, 0];
-  fctx.clearRect(0, 0, MAP, MAP); mctx.clearRect(0, 0, N, N);
+  fctx.fillStyle = '#232842'; fctx.fillRect(0, 0, MAP, MAP); fctx.fillStyle = FPAT || (FPAT = fctx.createPattern(PAT, 'repeat')); fctx.fillRect(0, 0, MAP, MAP); mctx.clearRect(0, 0, N, N);
 }
 function paintTile(x, y, team) {
   if (x < 0 || y < 0 || x >= N || y >= N) return 0;
   const prev = grid[x][y];
   if (prev === team) return 0;
   grid[x][y] = team; counts[prev]--; counts[team]++;
-  fctx.clearRect(x * T, y * T, T, T);
-  fctx.fillStyle = TFILL[team]; fctx.fillRect(x * T, y * T, T, T);
+  fctx.fillStyle = FPAT; fctx.fillRect(x * T, y * T, T, T);
+  if (team) { fctx.fillStyle = TFILL[team]; fctx.fillRect(x * T, y * T, T, T); }
   mctx.clearRect(x, y, 1, 1);
   mctx.fillStyle = MMCOL[team]; mctx.fillRect(x, y, 1, 1);
   return 1;
@@ -346,7 +373,7 @@ let selSkin = 'slime', screen = 'logo', loadP = 0, endT = 0, endG = false, rankR
 const input = { x: 0, y: 0, wx: 0, wy: 0, down: false };
 const cam = { x: 0, y: 0 };
 function init() {
-  CFG = gameMode === 'chaos' ? CHAOS_CFG : CLASSIC_CFG;
+  CFG = gameMode === 'chaos' ? CHAOS_CFG : casual3 ? Object.assign({}, CLASSIC_CFG, { time: 150, team: 3 }) : CLASSIC_CFG;
   resetGrid(); drops = []; foods = []; for (let i = 0; i < CFG.foods; i++) spawnFood();
   entities = [];
   player = new Entity(1, false, playerName || '플레이어'); entities.push(player);
@@ -358,7 +385,7 @@ function init() {
 }
 addEventListener('mousemove', e => { input.x = e.clientX; input.y = e.clientY; });
 addEventListener('mousedown', e => {
-  if (screen !== 'play') { if (e.button === 0) { if (screen === 'splash') showName(); else if (screen === 'menu') menuClick(e.clientX, e.clientY); else if (screen === 'global') screen = 'menu'; } return; }
+  if (screen !== 'play') { if (e.button === 0) { if (screen === 'splash') showName(); else if (screen === 'menu') menuClick(e.clientX, e.clientY); else if (screen === 'room') roomClick(e.clientX, e.clientY); else if (screen === 'global') screen = 'menu'; } return; }
   if (over && e.button === 0) { if (endT > .8) { if (endT < 7) endT = 7; else if (!endG) endG = true; else { screen = 'menu'; input.down = false; } } return; }
   if (e.button === 2) { if (gameMode === 'chaos' && player.alive) useFruit(player); return; }
   if (e.button === 0 && !Ctl.jdrag) input.down = true;
@@ -429,8 +456,7 @@ function render() {
   cam.x = Math.max(0, Math.min(MAP - W, fo.x - W / 2)); cam.y = Math.max(0, Math.min(MAP - H, fo.y - H / 2));
   if (W > MAP) cam.x = (MAP - W) / 2; if (H > MAP) cam.y = (MAP - H) / 2;
   ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
-  bgFloor();
-  // floor: one drawImage of the visible region
+  // floor (tile pattern + territory baked into one layer): one drawImage of the visible region
   const sx = Math.max(0, cam.x), sy = Math.max(0, cam.y), sw = Math.min(MAP - sx, W), sh = Math.min(MAP - sy, H);
   ctx.drawImage(floor, sx, sy, sw, sh, sx, sy, sw, sh);
   ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1; ctx.beginPath();
@@ -670,8 +696,8 @@ function menuBg(now) {
 }
 function menuTitle(y) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold ' + Math.min(56, W / 9) + 'px system-ui';
-  ctx.shadowColor = PINK; ctx.shadowBlur = 20; ctx.fillStyle = '#fff'; { const tw = ctx.measureText('푸프 워즈').width, cx0 = W / 2 + 30, bx0 = cx0 - tw / 2 - 70, bw0 = tw + 140; pxr(bx0 - 5, y - 40, bw0 + 10, 80, D_, 7); pxr(bx0, y - 35, cx0 - bx0, 70, PINK, 5); pxr(cx0, y - 35, bx0 + bw0 - cx0, 70, MINT, 5); drawSpr(PS.poop, bx0 + 18, y - 6, 64); ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = D_; ctx.strokeText('푸프 워즈', W / 2 + 30, y); ctx.fillText('푸프 워즈', W / 2 + 30, y); } ctx.shadowBlur = 0;
-  ctx.font = '16px Jua, system-ui'; ctx.fillStyle = MINT; ctx.fillText('POOP WARS · 5 vs 5 영역 점령전', W / 2, y + 42);
+  ctx.shadowColor = PINK; ctx.shadowBlur = 20; ctx.fillStyle = '#fff'; { const tw = ctx.measureText('푸프 워즈').width, cx0 = W / 2 + 30, bx0 = cx0 - tw / 2 - 70, bw0 = tw + 140; pxr(bx0 - 5, y - 36, bw0 + 10, 72, D_, 7); pxr(bx0, y - 31, cx0 - bx0, 62, PINK, 5); pxr(cx0, y - 31, bx0 + bw0 - cx0, 62, MINT, 5); drawSpr(PS.poop, bx0 + 18, y - 6, 64); ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = D_; ctx.strokeText('푸프 워즈', W / 2 + 30, y); ctx.fillText('푸프 워즈', W / 2 + 30, y); } ctx.shadowBlur = 0;
+  ctx.font = '16px Jua, system-ui'; ctx.fillStyle = MINT; ctx.fillText('POOP WARS · 5 vs 5 영역 점령전', W / 2, y + 48);
 }
 function previewWorm(skin, cx, cy, now) {
   const hx = cx + 36, e = { team: 1, skin, x: hx, y: cy + Math.sin(now / 300) * 4, angle: 0, boosting: false, segments: [] };
@@ -679,7 +705,7 @@ function previewWorm(skin, cx, cy, now) {
   drawEntity(e);
 }
 function drawMenu(now) {
-  menuBg(now); menuTitle(Math.max(60, H * .16));
+  menuBg(now); menuTitle(Math.max(56, H * .14));
   const cw = Math.min(220, (W - 60) / 2), ch = 150, gap = 24, x0 = (W - (2 * cw + gap)) / 2, y0 = Math.max(130, H * .27);
   ctx.textAlign = 'center'; ctx.font = 'bold 18px Jua, system-ui'; ctx.fillStyle = '#fff'; ctx.fillText('스킨 선택', W / 2, y0 - 22);
   MR.cards = [];
@@ -692,18 +718,18 @@ function drawMenu(now) {
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'bold 17px Jua, system-ui'; ctx.fillText(s.name + (sel ? ' ✓' : ''), x + cw / 2, y + ch - 50);
     ctx.fillStyle = '#b9b3d6'; ctx.font = '13px Jua, system-ui'; ctx.fillText(s.desc, x + cw / 2, y + ch - 26);
   });
-  const bw = 250, bh = 44, st = 58, bx = (W - bw) / 2, by = y0 + ch + 24;
+  const bw = 250, bh = 42, st = 52, bx = (W - bw) / 2, by = y0 + ch + 24;
   const btn = (i, col, label, tc, key) => { const y = by + i * st; MR[key] = { x: bx, y, w: bw, h: bh }; cbtn(bx, y, bw, bh, col); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 20px Jua, system-ui'; ctx.fillStyle = tc; ctx.fillText(label, W / 2, y + bh / 2); };
   btn(0, PINK, '게임 시작 (클래식)', '#fff', 'start');
   btn(1, '#7b3fe0', '⚡ 카오스 모드', '#fff', 'chaos');
   btn(2, MINT, '⚔ 1대1 DUEL 시작', D_, 'duelR');
-  btn(3, '#ffd23f', '🌐 전체 랭킹 보기', D_, 'rankR');
-  const ny = by + 3 * st + bh + 34;
-  ctx.font = '13px Jua, system-ui'; ctx.fillStyle = '#b9b3d6'; ctx.fillText('이동: 마우스/방향키/조이스틱 · 부스터: 클릭/Shift · Space: 클래식=길이 절반 / 카오스=충격파', W / 2, ny, W - 24);
+  btn(3, '#4d9bff', '👥 방 만들기 · 친구 초대', '#fff', 'roomR');
+  btn(4, '#ffd23f', '🌐 전체 랭킹 보기', D_, 'rankR');
+  const ny = by + 4 * st + bh + 26;
   ctx.fillStyle = '#fff'; ctx.font = '15px Jua, system-ui';
-  ctx.fillText('👤 ' + playerName + '  (클릭: 이름 변경)', W / 2, ny + 30); MR.nameR = { x: W / 2 - 140, y: ny + 16, w: 280, h: 28 };
+  ctx.fillText('👤 ' + playerName + '  (클릭: 이름 변경)', W / 2, ny); MR.nameR = { x: W / 2 - 140, y: ny - 14, w: 280, h: 28 };
   ctx.fillStyle = MINT; ctx.font = 'bold 15px Jua, system-ui';
-  ctx.fillText('🏆 DUEL 랭킹', W / 2, ny + 62); MR.duelRkR = { x: W / 2 - 100, y: ny + 48, w: 200, h: 28 };
+  ctx.fillText('🏆 DUEL 랭킹', W / 2, ny + 30); MR.duelRkR = { x: W / 2 - 100, y: ny + 16, w: 200, h: 28 };
 }
 
 function drawLoading(now) {
@@ -748,19 +774,72 @@ function menuScreen0(now) {
   if (screen === 'loading') { loadP = Math.min(1, (now - loadStart) / 2000); drawLoading(now); if (loadP >= 1) screen = 'splash'; }
   else if (screen === 'name') { menuBg(now); menuTitle(Math.max(60, H * .16)); }
   else if (screen === 'global') { menuBg(now); drawGlobal(); }
+  else if (screen === 'room') drawRoom(now);
   else if (screen === 'splash') drawSplash(now);
-  else drawMenu(now);
+  else { if (pendingJoin && screen === 'menu') { openRoom(false); drawRoom(now); } else drawMenu(now); }
+}
+// ---------- Room / invite screen: UI + invite link. Online joining needs a game server (set WS_URL and replace the TODOs) ----------
+const WS_URL = ''; // TODO: 'wss://your-game-server' - when set, createRoom/join/start should talk to the server instead of the local stub below
+let casual3 = false, pendingJoin = null, Room = { code: '', mode: 'casual', host: true, players: [], toastUntil: 0, toast: '', k: 1, ox: 0, oy: 0, r: {} };
+const RMODES = [['casual', '3대3 캐주얼', 3], ['classic', '클래식', 5], ['chaos', '카오스', 5]];
+try { const q = new URLSearchParams(location.search), c = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); if (c.length === 5) pendingJoin = { code: c, mode: RMODES.some(m => m[0] === q.get('mode')) ? q.get('mode') : 'casual' }; } catch (e) {}
+const rCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random() * 32 | 0]).join('');
+const inviteURL = () => location.href.split('#')[0].split('?')[0] + '?room=' + Room.code + '&mode=' + Room.mode;
+function openRoom(host) { // TODO(server): host -> send createRoom(mode) and use the returned code; guest -> send join(code)
+  Room.host = host; if (host) { Room.code = rCode(); Room.mode = 'casual'; } else { Room.code = pendingJoin.code; Room.mode = pendingJoin.mode; pendingJoin = null; }
+  Room.players = [{ name: playerName || '플레이어', team: 1, host }]; screen = 'room';
+}
+function roomToast(t) { Room.toast = t; Room.toastUntil = performance.now() + 2200; }
+function copyText(t) {
+  const fb = () => { try { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; } catch (e) { return false; } };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(() => true, () => fb()); } catch (e) {}
+  return Promise.resolve(fb());
+}
+function copyInvite() { copyText(inviteURL()).then(ok => roomToast(ok ? '초대 링크를 복사했어요!' : '복사 실패 - 링크를 직접 복사해 주세요')); }
+function shareInvite() { const d = { title: '푸프 워즈', text: '푸프 워즈 방에 초대할게요! 방 코드 ' + Room.code, url: inviteURL() }; if (navigator.share) navigator.share(d).catch(() => {}); else copyInvite(); }
+function startRoomGame() { casual3 = Room.mode === 'casual'; gameMode = Room.mode === 'chaos' ? 'chaos' : 'classic'; init(); input.down = false; screen = 'play'; } // empty slots are filled by bots
+function drawRoom(now) {
+  menuBg(now);
+  const rows = RMODES.find(m => m[0] === Room.mode)[2], pw = 520, ph = 400 + rows * 34, k = Math.min(1, (H - 20) / (ph + 40), (W - 16) / (pw + 20)), R = Room.r = {};
+  Room.k = k; Room.ox = (W - pw * k) / 2; Room.oy = Math.max(30 * k, (H - ph * k) / 2) + 10 * k;
+  ctx.save(); ctx.translate(Room.ox, Room.oy); ctx.scale(k, k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  pxr(-5, -5, pw + 10, ph + 16, D_, 9); pxr(0, 0, pw, ph, '#fff7e6', 7);
+  pxr(pw / 2 - 118, -26, 236, 50, D_, 6); pxr(pw / 2 - 112, -21, 224, 40, PINK, 5);
+  ctx.font = 'bold 26px Jua, system-ui'; ctx.fillStyle = '#fff'; ctx.strokeStyle = D_; ctx.lineWidth = 6; const tt = Room.host ? '방 만들기' : '초대받은 방'; ctx.strokeText(tt, pw / 2, -1); ctx.fillText(tt, pw / 2, -1);
+  const mw = (pw - 48) / 3;
+  RMODES.forEach((m, i) => { const x = 16 + i * (mw + 8), sel = Room.mode === m[0]; R['m' + i] = { x, y: 40, w: mw, h: 40 }; ctx.globalAlpha = Room.host || sel ? 1 : .35;
+    pxr(x - 3, 37, mw + 6, 46, D_, 5); pxr(x, 40, mw, 40, sel ? PINK : '#e9d9b8', 4); ctx.font = 'bold 17px Jua, system-ui'; ctx.fillStyle = sel ? '#fff' : D_; ctx.fillText(m[1], x + mw / 2, 61); ctx.globalAlpha = 1; });
+  ctx.fillStyle = '#6b5a70'; ctx.font = '14px Jua, system-ui'; ctx.fillText('방 코드', pw / 2, 102);
+  pxr(pw / 2 - 130, 114, 260, 58, D_, 6); pxr(pw / 2 - 126, 118, 252, 50, '#221f3d', 4); ctx.font = 'bold 38px Jua, system-ui'; ctx.fillStyle = '#ffd23f'; ctx.fillText(Room.code.split('').join(' '), pw / 2, 144);
+  pxr(16, 182, pw - 32, 32, '#e9d9b8', 4); ctx.font = '13px Jua, system-ui'; ctx.fillStyle = D_; ctx.fillText(inviteURL(), pw / 2, 198, pw - 52);
+  const bw = (pw - 40) / 2; R.copy = { x: 16, y: 228, w: bw, h: 44 }; R.share = { x: 24 + bw, y: 228, w: bw, h: 44 };
+  cbtn(16, 228, bw, 44, '#7b3fe0'); cbtn(24 + bw, 228, bw, 44, '#ffd23f'); ctx.font = 'bold 19px Jua, system-ui'; ctx.fillStyle = '#fff'; ctx.fillText('📋 링크 복사', 16 + bw / 2, 250); ctx.fillStyle = D_; ctx.fillText('📤 공유하기', 24 + bw * 1.5, 250);
+  [1, 2].forEach(t => { const x = 16 + (t - 1) * (bw + 8), col = t === 1 ? PINK : MINT; ctx.font = 'bold 18px Jua, system-ui'; ctx.fillStyle = t === 1 ? '#c2184f' : '#0a7a5c'; ctx.fillText(t === 1 ? '핑크팀' : '민트팀', x + bw / 2, 312);
+    const mem = Room.players.filter(p => p.team === t);
+    for (let i = 0; i < rows; i++) { const y = 328 + i * 34, p = mem[i]; pxr(x, y, bw, 28, D_, 4); pxr(x + 3, y + 3, bw - 6, 22, p ? col : '#f3e6c8', 3); ctx.font = '15px Jua, system-ui'; ctx.fillStyle = p ? (t === 1 ? '#fff' : D_) : '#a89a80'; ctx.fillText(p ? (p.host ? '👑 ' : '') + p.name : '빈 자리 (봇이 채워요)', x + bw / 2, y + 15, bw - 12); } });
+  const ys = 328 + rows * 34 + 8; ctx.font = '13px Jua, system-ui'; ctx.fillStyle = WS_URL ? '#6b5a70' : '#c2184f';
+  ctx.fillText(WS_URL ? '친구가 링크로 들어오면 자리에 표시돼요' : '온라인 서버 연결 전이라 친구 입장은 아직 안 돼요 (링크 만들기·공유까지 가능)', pw / 2, ys + 4, pw - 24);
+  R.back = { x: 16, y: ys + 26, w: 100, h: 42 }; R.go = { x: pw - 16 - 270, y: ys + 24, w: 270, h: 46 };
+  cbtn(16, ys + 26, 100, 42, '#3a3560'); cbtn(pw - 16 - 270, ys + 24, 270, 46, MINT); ctx.font = 'bold 19px Jua, system-ui'; ctx.fillStyle = '#fff'; ctx.fillText('← 뒤로', 66, ys + 47); ctx.fillStyle = D_; ctx.fillText('▶ 시작 (빈 자리는 봇)', pw - 16 - 135, ys + 47);
+  if (performance.now() < Room.toastUntil) { pxr(pw / 2 - 150, ph + 14, 300, 34, D_, 6); ctx.font = 'bold 15px Jua, system-ui'; ctx.fillStyle = '#fff'; ctx.fillText(Room.toast, pw / 2, ph + 31, 280); }
+  ctx.restore();
+}
+function roomClick(x, y) {
+  const lx = (x - Room.ox) / Room.k, ly = (y - Room.oy) / Room.k, R = Room.r || {}, h = r => hit(r, lx, ly);
+  if (Room.host) RMODES.forEach((m, i) => { if (h(R['m' + i])) Room.mode = m[0]; });
+  if (h(R.copy)) copyInvite(); else if (h(R.share)) shareInvite(); else if (h(R.go)) startRoomGame(); else if (h(R.back)) screen = 'menu';
 }
 const hit = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
 function menuClick(x, y) {
   for (const c of MR.cards) if (hit(c, x, y)) { selSkin = c.id; return; }
-  if (hit(MR.chaos, x, y)) { gameMode = 'chaos'; init(); input.down = false; screen = 'play'; return; }
+  if (hit(MR.roomR, x, y)) { openRoom(true); return; }
+  if (hit(MR.chaos, x, y)) { gameMode = 'chaos'; casual3 = false; init(); input.down = false; screen = 'play'; return; }
   if (hit(MR.duelR, x, y)) { Duel.start(); return; }
   if (hit(MR.duelRkR, x, y)) { Duel.openRank(); return; }
   if (hit(MR.nameR, x, y)) { showName(); return; }
   if (hit(MR.rankR, x, y)) { screen = 'global'; return; }
-  if (hit(MR.start, x, y)) { gameMode = 'classic'; init(); input.down = false; screen = 'play'; }
+  if (hit(MR.start, x, y)) { gameMode = 'classic'; casual3 = false; init(); input.down = false; screen = 'play'; }
 }
 
 // ---------- DUEL mode: 1v1 poop machine gun ----------
@@ -905,10 +984,10 @@ const Duel = (() => {
     ctx.strokeStyle = 'rgba(190,215,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
     for (let i = 0; i < 300; i++) { const x = (i * 137.3) % MAP, y = (i * 61.7 + now * (.7 + (i % 3) * .25)) % MAP; ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 20); }
     ctx.stroke(); ctx.restore();
-    ctx.strokeStyle = '#6fa8ff'; ctx.shadowColor = '#6fa8ff'; ctx.shadowBlur = 14; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(C, C, R, 0, 6.2832); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(111,168,255,.22)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(C, C, R, 0, 6.2832); ctx.stroke(); ctx.strokeStyle = '#6fa8ff'; ctx.lineWidth = 4; ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '20px serif'; ctx.fillStyle = '#fff';
     for (const f of foods) drawSpr(FS[FE.indexOf(f.e)], f.x, f.y, 26);
-    for (const b of bullets) { ctx.fillStyle = COL[b.team]; ctx.shadowColor = COL[b.team]; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, 6.2832); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x - 1.5, b.y - 1.5, 1.8, 0, 6.2832); ctx.fill(); }
+    for (const b of bullets) { glowAt(b.team, b.x, b.y, 22); ctx.fillStyle = COL[b.team]; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, 6.2832); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x - 1.5, b.y - 1.5, 1.8, 0, 6.2832); ctx.fill(); }
     ctx.shadowBlur = 0; drawE(ai); drawE(me); ctx.restore();
     drawJoy();
     { const S = 130, mx = W - S - 16, my = 76, k = S / MAP; ctx.save(); ctx.fillStyle = D_; ctx.fillRect(mx - 5, my - 5, S + 10, S + 10); ctx.fillStyle = '#0c0f1a'; ctx.fillRect(mx, my, S, S);
@@ -930,6 +1009,8 @@ const Duel = (() => {
   }
   return {
     start() { screen = 'duel'; showP(null); ensureSub(); startMatch(); },
+    quit() { showP(null); rState = 'idle'; screen = 'menu'; },
+    active() { return !panel && (rState === 'intro' || rState === 'play' || rState === 'end'); },
     openRank() { screen = 'duel'; me = null; rState = 'idle'; prev = 'menu'; ensureSub(); renderRank(); showP('dRank'); },
     update, render
   };
@@ -1097,7 +1178,7 @@ function sysDrawEntity(e) {
   if (gameMode !== 'chaos') return;
   const t = performance.now(); ctx.save();
   if (e.invincible) { ctx.lineWidth = 4; for (let i = -1; i < e.segments.length; i++) { const s = i < 0 ? e : e.segments[i]; ctx.strokeStyle = 'hsl(' + ((t * .3 + i * 25) % 360) + ',100%,60%)'; ctx.beginPath(); ctx.arc(s.x, s.y, (i < 0 ? HEAD_R : 12) + 4, 0, 6.2832); ctx.stroke(); } }
-  if (e.orbs) { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = TCOL[e.team]; ctx.shadowBlur = 12; for (const o of e.orbs) drawSpr(PS.orb, o.x, o.y, 30); ctx.shadowBlur = 0; }
+  if (e.orbs) { ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (const o of e.orbs) { glowAt(e.team, o.x, o.y, 44); drawSpr(PS.orb, o.x, o.y, 30); } }
   if (e.active && e.active.type === 'ice') { ctx.strokeStyle = 'rgba(159,232,255,.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 180, 0, 6.2832); ctx.stroke(); }
   if (e.active && e.active.type === 'wind') { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { const a = t / 150 + k * 2.0944; ctx.beginPath(); ctx.arc(e.x, e.y, 100, a, a + 1.2); ctx.stroke(); } }
   if (e.frozen > 0) { ctx.fillStyle = 'rgba(159,232,255,.55)'; ctx.beginPath(); ctx.arc(e.x, e.y, HEAD_R + 8, 0, 6.2832); ctx.fill(); drawSpr(FRS.ice, e.x, e.y - 26, 30); }
@@ -1190,8 +1271,8 @@ init();
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (screen === 'play') { update(dt); render(); } else if (screen === 'duel') { Duel.update(dt); Duel.render(now); } else menuScreen(now);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); drawMute(); Music.set(wantTrack());
+  if (screen === 'play') { if (!quitAsk) update(dt); render(); } else if (screen === 'duel') { if (!quitAsk) Duel.update(dt); Duel.render(now); } else menuScreen(now);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); drawMute(); drawQuit(); Music.set(wantTrack());
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
